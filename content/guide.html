@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Workday HRIS Integration with Okta — Implementation Guide for Docusign</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        @page { size: letter; margin: 0.5in 0.6in; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 11pt;
+            line-height: 1.6;
+            color: #1a1f2e;
+            max-width: 1020px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #fff;
+        }
+
+        /* ── Header ── */
+        .doc-header {
+            background: linear-gradient(135deg, #1a1f2e 0%, #2d3548 100%);
+            color: white;
+            padding: 30px 35px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+        }
+        .doc-header h1 { font-size: 22pt; margin-bottom: 6px; }
+        .doc-header .subtitle { opacity: 0.85; font-size: 11pt; }
+        .doc-header .meta {
+            margin-top: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            font-size: 9pt;
+            opacity: 0.7;
+        }
+
+        /* ── TOC ── */
+        .toc {
+            background: #f5f7fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 18px 22px;
+            margin-bottom: 30px;
+            font-size: 10pt;
+        }
+        .toc h3 { margin-bottom: 10px; color: #1a1f2e; font-size: 11pt; }
+        .toc ol { padding-left: 22px; }
+        .toc ol li { margin: 4px 0; }
+        .toc a { color: #007dc1; text-decoration: none; }
+        .toc a:hover { text-decoration: underline; }
+
+        /* ── Sections ── */
+        h2 {
+            color: #1a1f2e;
+            font-size: 15pt;
+            margin: 40px 0 15px 0;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #007dc1;
+            counter-increment: section;
+            scroll-margin-top: 20px;
+        }
+        h2::before {
+            content: counter(section) ". ";
+            color: #007dc1;
+        }
+        body { counter-reset: section; }
+
+        h3 {
+            color: #333;
+            font-size: 12pt;
+            margin: 22px 0 10px 0;
+        }
+        h4 {
+            color: #1a1f2e;
+            font-size: 11pt;
+            margin: 18px 0 8px 0;
+        }
+
+        p { margin: 8px 0; }
+        a { color: #007dc1; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        ul, ol { padding-left: 24px; margin: 8px 0; }
+        li { margin: 4px 0; }
+
+        /* ── Callouts ── */
+        .callout {
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin: 15px 0;
+            font-size: 10pt;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .callout-icon { font-size: 16pt; line-height: 1; flex-shrink: 0; }
+        .callout-body { flex: 1; }
+        .callout-body strong { display: block; margin-bottom: 3px; }
+
+        .callout-info {
+            background: #e3f2fd;
+            border: 1px solid #90caf9;
+            color: #0d47a1;
+        }
+        .callout-warn {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+        }
+        .callout-tip {
+            background: #e8f5e9;
+            border: 1px solid #a5d6a7;
+            color: #1b5e20;
+        }
+        .callout-danger {
+            background: #ffebee;
+            border: 1px solid #ef9a9a;
+            color: #b71c1c;
+        }
+        .callout-gap {
+            background: #fef3e2;
+            border: 1px solid #f59e0b;
+            color: #92400e;
+        }
+
+        /* ── Nav paths ── */
+        .nav-path {
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 6px 12px;
+            font-size: 9.5pt;
+            font-family: 'Monaco', 'Menlo', monospace;
+            display: inline-block;
+            margin: 4px 0;
+        }
+        .nav-path .sep { color: #999; margin: 0 4px; }
+
+        /* ── Code blocks ── */
+        pre {
+            background: #1e1e2e;
+            color: #cdd6f4;
+            padding: 16px 20px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+            font-size: 9.5pt;
+            line-height: 1.5;
+            margin: 12px 0;
+        }
+        pre code { background: none; padding: 0; color: inherit; }
+
+        code {
+            background: #f0f0f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+            font-size: 9.5pt;
+        }
+
+        .code-comment { color: #6c7086; }
+        .code-keyword { color: #cba6f7; }
+        .code-string { color: #a6e3a1; }
+        .code-function { color: #89b4fa; }
+        .code-var { color: #f9e2af; }
+
+        /* ── Tables ── */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 12px 0;
+            font-size: 10pt;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #1a1f2e;
+            color: white;
+            font-weight: 600;
+        }
+        tr:nth-child(even) { background: #fafafa; }
+
+        /* ── Ordered steps ── */
+        .steps { counter-reset: step; list-style: none; padding: 0; margin: 12px 0; }
+        .steps li {
+            counter-increment: step;
+            margin: 10px 0;
+            padding-left: 36px;
+            position: relative;
+        }
+        .steps li::before {
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: 1px;
+            background: #007dc1;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10pt;
+            font-weight: 600;
+        }
+
+        /* ── Mermaid ── */
+        .mermaid {
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        /* ── Use case chip ── */
+        .uc-chip {
+            display: inline-block;
+            background: #007dc1;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 9pt;
+            font-weight: 600;
+            margin-right: 6px;
+            margin-bottom: 4px;
+        }
+        .uc-list { margin: 8px 0 12px 0; }
+
+        /* ── Print button ── */
+        .print-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #007dc1;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 11pt;
+            font-weight: 500;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+        .print-btn:hover { background: #0066a1; }
+
+        /* ── Print styles ── */
+        @media print {
+            .print-btn, .toc { display: none !important; }
+            body { padding: 0; font-size: 10pt; max-width: 100%; }
+            .doc-header { break-after: avoid; }
+            h2 { break-before: page; }
+            h2:first-of-type { break-before: avoid; }
+            h3, h4 { break-after: avoid; }
+            pre, .mermaid, table, .callout, ol, ul {
+                break-inside: avoid;
+            }
+            pre { background: #f5f5f5 !important; color: #1a1f2e !important; border: 1px solid #ddd; }
+        }
+    </style>
+</head>
+<body>
+
+<button class="print-btn" onclick="window.print()">🖨️ Print / PDF</button>
+
+<div class="doc-header">
+    <h1>Workday HRIS Integration with Okta</h1>
+    <div class="subtitle">Step-by-step implementation guide for the Docusign Identity Governance POC</div>
+    <div class="meta">
+        <span>Customer: Docusign</span>
+        <span>Platform: Okta Identity Engine + OIG</span>
+        <span>Workday: any version with web services + RTS support</span>
+        <span>Audience: Docusign IAM team</span>
+    </div>
+</div>
+
+<div class="toc">
+    <h3>Table of Contents</h3>
+    <ol>
+        <li><a href="#about">About This Guide</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#prereqs">Prerequisites</a></li>
+        <li><a href="#step1">Step 1 — Plan Your Identity Model and Attribute Requirements</a></li>
+        <li><a href="#step2">Step 2 — Prepare Workday (Integration System User &amp; Permissions)</a></li>
+        <li><a href="#step3">Step 3 — Add the Workday Integration in Okta &amp; Connect the API</a></li>
+        <li><a href="#step4">Step 4 — Configure Imports and Run the First Reconciliation</a></li>
+        <li><a href="#step5">Step 5 — Extend the Okta User Profile and Map Attributes</a></li>
+        <li><a href="#step6">Step 6 — Configure Workday Real-Time Sync (RTS)</a></li>
+        <li><a href="#step7">Step 7 — Handle Rehires and Leave of Absence</a></li>
+        <li><a href="#step8">Step 8 — Define User Populations with Group Rules</a></li>
+        <li><a href="#step9">Step 9 — Configure Authentication Policies and OIG Admin Roles</a></li>
+        <li><a href="#step10">Step 10 — End-to-End Validation</a></li>
+        <li><a href="#usecases">Use Case Validation Matrix</a></li>
+        <li><a href="#considerations">Considerations &amp; Known Limitations</a></li>
+        <li><a href="#troubleshooting">Troubleshooting</a></li>
+        <li><a href="#reference">Reference</a></li>
+    </ol>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="about">About This Guide</h2>
+
+<p>
+    This guide walks the Docusign IAM team through the end-to-end build of Workday as the authoritative
+    HRIS source for Okta and Okta Identity Governance (OIG). Workday is the foundation that every
+    downstream sprint depends on — every Salesforce, Snowflake, and Oracle entitlement assignment
+    eventually traces back to a Workday attribute (department, manager, employee type, hire date,
+    end date). Get Workday right and downstream apps fall into place; get it wrong and you'll be
+    debugging access-decision logic for months.
+</p>
+
+<p>
+    This is a customer-facing implementation document — designed for your team to execute alongside
+    your Okta Solutions Engineer. Each step explains what you're doing, why it matters, where to click,
+    what to validate, and which Okta documentation pages give you more detail if you need it. Every
+    link in this guide has been verified against <code>help.okta.com</code> at time of writing.
+</p>
+
+<p>
+    The guide also maps directly to the Workday-related use cases in the Docusign POC test plan. The
+    sixteen test cases this guide covers are listed in the
+    <a href="#usecases">Use Case Validation Matrix</a> near the end of the document, with the test case
+    number, what to verify, and how to verify it.
+</p>
+
+<div class="callout callout-info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+        <strong>Use case coverage</strong>
+        This guide implements POC test cases 1.1, 1.14, 1.15, 1.16, 2.1 through 2.9, 12.4, 12.6, and
+        12.10 — sixteen test cases that together define the Workday-driven identity foundation.
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="architecture">Architecture</h2>
+
+<p>
+    The reference architecture is <strong>Workday-driven IT provisioning</strong>, where Workday is the
+    source of truth for worker lifecycle events and Okta consumes those events to drive downstream
+    behavior. Workday's Integration System User (ISU) is the service account Okta authenticates as when
+    it calls Workday's web services API. Workday's Real-Time Sync (RTS) pushes change events to Okta
+    in near real time for the business processes you subscribe to. Scheduled imports (full and
+    incremental) handle reconciliation for anything RTS doesn't catch.
+</p>
+
+<div class="mermaid">
+flowchart TD
+    HRTrigger([HR Event in Workday])
+    WD[Workday Business Process]
+    ISU[Workday Integration System User]
+    Connector[Okta Workday Connector]
+    UD[Okta Universal Directory]
+    Profile[Okta User Profile and Custom Attributes]
+    GroupRules[Group Rules and User Populations]
+    Downstream[Downstream Apps and Policies]
+
+    HRTrigger --> WD
+    WD --> ISU
+    ISU --> Connector
+    Connector --> UD
+    UD --> Profile
+    Profile --> GroupRules
+    GroupRules --> Downstream
+
+    classDef trigger fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    classDef action fill:#e1f5fe,stroke:#0277bd,stroke-width:2px,color:#01579b
+    classDef governance fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef endpoint fill:#eceff1,stroke:#546e7a,stroke-width:2px,color:#37474f
+
+    class HRTrigger trigger
+    class WD,ISU,Connector action
+    class UD,Profile,GroupRules governance
+    class Downstream endpoint
+</div>
+
+<p>
+    The three data paths between Workday and Okta are worth understanding before you start the build:
+</p>
+
+<table>
+    <thead>
+        <tr><th>Path</th><th>What It Does</th><th>When It Runs</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>Full Import</strong></td>
+            <td>Okta calls Workday's <code>Get_Workers</code> API and reconciles every active worker.</td>
+            <td>Weekly (recommended), or on demand from the Provisioning tab.</td>
+        </tr>
+        <tr>
+            <td><strong>Incremental Import</strong></td>
+            <td>Okta queries Workday for workers modified since the last incremental import — typically catches pre-hires and updates RTS doesn't push.</td>
+            <td>Hourly is the typical cadence.</td>
+        </tr>
+        <tr>
+            <td><strong>Real-Time Sync (RTS)</strong></td>
+            <td>Workday business processes push events to Okta as they complete. Okta updates the affected worker within seconds.</td>
+            <td>Continuously, driven by Workday business process completion.</td>
+        </tr>
+    </tbody>
+</table>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="prereqs">Prerequisites</h2>
+
+<p>
+    Gather these before you start. Most can be assembled in parallel during your kickoff week.
+</p>
+
+<h3>From Workday</h3>
+
+<ol class="steps">
+    <li>
+        <strong>Workday sandbox tenant access</strong> with permission to create an Integration System
+        User and grant security group memberships. You will need to be a Workday administrator or have
+        an administrator pair with you for the ISU setup.
+    </li>
+    <li>
+        <strong>The Workday Web Services endpoint URL</strong> for your tenant. You can find this by
+        running the <em>Public Web Services</em> report in Workday, opening any service's WSDL, and
+        copying the host portion of the URL.
+    </li>
+    <li>
+        <strong>Confirmation that Workday Real-Time Sync (RTS) is available</strong> in your tenant.
+        RTS is part of the modern Workday connector and works with all currently-supported Workday
+        releases, but verify before you depend on it for terminations.
+    </li>
+</ol>
+
+<h3>From Okta</h3>
+
+<ol class="steps">
+    <li>
+        <strong>Okta tenant with Identity Engine + OIG</strong>. Confirm OIG, Entitlement Management,
+        Access Certifications, and Workflows are entitled under
+        <span class="nav-path">Admin Console<span class="sep">›</span>Settings<span class="sep">›</span>Account</span>
+        and that the Workday OIN app integration is available in the catalog.
+    </li>
+    <li>
+        <strong>Okta super admin credentials</strong> for at least one person on the Docusign team —
+        super admin is required for the initial Workday integration setup and Profile Editor schema
+        changes.
+    </li>
+    <li>
+        <strong>A dedicated Okta service account</strong> that will be used for RTS authentication
+        (recommended: don't use a personal admin account for RTS).
+    </li>
+</ol>
+
+<h3>Decisions to make before starting</h3>
+
+<ol class="steps">
+    <li>
+        <strong>HR attributes in scope.</strong> List the Workday worker attributes Docusign needs to
+        drive downstream provisioning. At minimum: worker type (employee vs. contingent), department,
+        manager, cost center, location, hire date, termination date, leave status. Add any
+        Docusign-specific attributes your role model depends on (e.g., legal entity, contract end
+        date).
+    </li>
+    <li>
+        <strong>Naming conventions.</strong> Okta username format (recommended: corporate email),
+        Universal Directory custom attribute naming prefix (e.g., <code>docusign_</code>), and group
+        naming standards. Pick these now — custom attribute names cannot be changed after creation.
+    </li>
+    <li>
+        <strong>Identity matching strategy.</strong> If a Workday worker can hold both an employee
+        record and a contingent record simultaneously, decide whether they should be one Okta user or
+        two. This decision drives the user-matching expression in Step 4.
+    </li>
+    <li>
+        <strong>RTS subscription scope.</strong> Which Workday business processes (Hire, Terminate,
+        Change Job, Leave of Absence, Return From Leave, etc.) should trigger RTS? Plan to start with
+        Hire and Terminate; expand from there.
+    </li>
+</ol>
+
+<div class="callout callout-tip">
+    <span class="callout-icon">💡</span>
+    <div class="callout-body">
+        <strong>Custom attribute names are forever</strong>
+        Once you create a custom attribute in the Okta user profile, you can't rename its variable name
+        — only its display name. Pick a naming convention with a prefix and stick with it.
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step1">Step 1 — Plan Your Identity Model and Attribute Requirements</h2>
+
+<p>
+    Before touching either system, document the identity model on paper. This is the step teams skip
+    most often and pay for later. Spend a half-day with your Workday HR analyst, your IAM lead, and
+    your Okta Solutions Engineer to walk through these questions:
+</p>
+
+<h3>Identity model questions</h3>
+
+<ol class="steps">
+    <li><strong>Which worker types are in scope?</strong> Employee only? Employee + contingent? Pre-hires? Future-dated transfers?</li>
+    <li><strong>What's the unique key?</strong> Employee ID (recommended), worker ID, or email address? This becomes your Okta matching expression.</li>
+    <li><strong>How are rehires handled in Workday?</strong> Does Workday reuse the original employee ID, or assign a new one? Okta's rehire behavior follows the matching key, so this matters.</li>
+    <li><strong>What is the username format in Okta?</strong> <code>firstname.lastname@docusign.com</code>, or <code>employeeID@docusign.com</code>? This is harder to change later than it looks.</li>
+    <li><strong>Which attributes are sourced from Workday vs. enriched elsewhere?</strong> Workday is authoritative for most HR fields; some fields (e.g., AD distinguished name, badge ID) come from other sources via attribute-level sourcing.</li>
+</ol>
+
+<h3>Attribute inventory worksheet</h3>
+
+<p>
+    Build a spreadsheet with these columns. Fill it in before Step 5:
+</p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Workday Field</th>
+            <th>Okta Attribute</th>
+            <th>Standard or Custom</th>
+            <th>Source Priority</th>
+            <th>Used By (Downstream Apps)</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Employee ID</td>
+            <td><code>employeeNumber</code> (base)</td>
+            <td>Standard</td>
+            <td>Workday authoritative</td>
+            <td>Matching key, all apps</td>
+        </tr>
+        <tr>
+            <td>Worker Type</td>
+            <td><code>userType</code> (base)</td>
+            <td>Standard</td>
+            <td>Workday authoritative</td>
+            <td>Authentication policy, group rules</td>
+        </tr>
+        <tr>
+            <td>Department</td>
+            <td><code>department</code> (base)</td>
+            <td>Standard</td>
+            <td>Workday authoritative</td>
+            <td>Salesforce, Snowflake, Oracle birthright</td>
+        </tr>
+        <tr>
+            <td>Manager</td>
+            <td><code>manager</code> (base)</td>
+            <td>Standard</td>
+            <td>Workday authoritative</td>
+            <td>Access Requests manager approvals</td>
+        </tr>
+        <tr>
+            <td>Cost Center</td>
+            <td><code>costCenter</code> (base)</td>
+            <td>Standard</td>
+            <td>Workday authoritative</td>
+            <td>Financial reporting, SoX scope</td>
+        </tr>
+        <tr>
+            <td>Legal Entity</td>
+            <td><code>docusign_legalEntity</code></td>
+            <td>Custom</td>
+            <td>Workday authoritative</td>
+            <td>Regional access policies</td>
+        </tr>
+        <tr>
+            <td>Contract End Date</td>
+            <td><code>docusign_contractEndDate</code></td>
+            <td>Custom</td>
+            <td>Workday authoritative</td>
+            <td>Auto-deactivation for contingent workers</td>
+        </tr>
+        <tr>
+            <td>Leave of Absence Status</td>
+            <td><code>docusign_leaveOfAbsence</code></td>
+            <td>Custom</td>
+            <td>Workflow-derived from Workday LOA events</td>
+            <td>Access suspension during leave</td>
+        </tr>
+    </tbody>
+</table>
+
+<p>
+    The Okta documentation for the user profile and what's possible to extend lives at
+    <a href="https://help.okta.com/oie/en-us/Content/Topics/users-groups-profiles/usgp-about-profiles.htm">Profile types</a>
+    and <a href="https://help.okta.com/en-us/content/topics/users-groups-profiles/usgp-add-custom-user-attributes.htm">Add custom attributes to an Okta user profile</a>.
+    Keep these open as you fill in your worksheet.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step2">Step 2 — Prepare Workday (Integration System User &amp; Permissions)</h2>
+
+<p>
+    All work in this step happens inside Workday, not Okta. The objective is a dedicated Workday
+    service account that Okta will authenticate as. Treat this account as production-critical even in
+    the sandbox — its credentials are what give Okta the keys to your worker data.
+</p>
+
+<h3>2.1 — Create the Integration System User</h3>
+
+<ol class="steps">
+    <li>
+        Sign in to Workday as an administrator.
+    </li>
+    <li>
+        In the search bar, type <code>create integration system user</code> and select the
+        <strong>Create Integration System User</strong> task from the results.
+    </li>
+    <li>
+        Provide a username (suggested: <code>okta_isu</code> or <code>okta_integration</code>) and a
+        strong password. Store the credentials in your password vault — they will not be retrievable
+        from Workday's UI later.
+    </li>
+    <li>
+        <strong>Select <em>Do Not Allow UI Sessions</em>.</strong> This ensures the ISU credentials
+        cannot be used to sign in to Workday's web UI. The account is API-only.
+    </li>
+    <li>
+        Set the session timeout (optional — defaults are fine for the POC).
+    </li>
+    <li>
+        Click OK to save.
+    </li>
+</ol>
+
+<h3>2.2 — Grant the ISU Required Security Group Memberships</h3>
+
+<p>
+    The Okta connector requires the ISU to belong to a set of Workday security groups that grant
+    permission to call the relevant web services. The complete list and procedure are documented under
+    the <em>Grant permissions to an integration system user</em> section of
+    <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">Workday Provisioning</a>.
+</p>
+
+<p>
+    At a high level, the ISU needs permissions on:
+</p>
+
+<ul>
+    <li><strong>Worker Data</strong> domains — to read worker records.</li>
+    <li><strong>Personal Data</strong> domains — to read demographic information.</li>
+    <li><strong>Contact Information</strong> domains — to read (and, if writeback is enabled, write) email and phone.</li>
+    <li><strong>Organization</strong> domains — to read department, cost center, and supervisory organization assignments.</li>
+    <li><strong>Business Process Security</strong> — to be initiated as a step inside the business processes you'll subscribe RTS to.</li>
+</ul>
+
+<div class="callout callout-warn">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+        <strong>Activate the security policies after granting</strong>
+        Workday requires that security policy changes be activated after edit. After making your
+        permission changes, run the <em>Activate Pending Security Policy Changes</em> task and approve
+        the activation. If you skip this step, your permission changes will not take effect and
+        Okta's API calls will fail.
+    </div>
+</div>
+
+<h3>2.3 — Note Down the Web Services Endpoint</h3>
+
+<p>
+    In Workday, search for and run the <strong>Public Web Services</strong> report. Open the dropdown
+    for any service (for example, <em>Human_Resources</em>), and select <em>Web Service → View WSDL</em>.
+    The URL displayed contains the host portion of your Workday tenant's web services endpoint —
+    something like <code>https://wd5-impl-services1.workday.com/ccx/service/docusign_sandbox</code>.
+</p>
+
+<p>
+    Copy and save this URL. You'll need it in Step 3.
+</p>
+
+<h3>2.4 — Capture the Tenant Name</h3>
+
+<p>
+    Your Workday URL contains the tenant name. For
+    <code>https://impl.workday.com/docusign_sandbox/d/home.htmld</code>, the tenant is
+    <code>docusign_sandbox</code>. You'll combine this with the ISU username when configuring Okta:
+    the API Username format is <code>[isu_username]@[tenant]</code> (for example,
+    <code>okta_isu@docusign_sandbox</code>).
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step3">Step 3 — Add the Workday Integration in Okta &amp; Connect the API</h2>
+
+<p>
+    Now switch to the Okta Admin Console. The next several steps run inside Okta.
+</p>
+
+<h3>3.1 — Add the Workday App Integration</h3>
+
+<p>
+    Navigate to:
+</p>
+
+<span class="nav-path">Admin Console<span class="sep">›</span>Applications<span class="sep">›</span>Applications<span class="sep">›</span>Browse App Catalog</span>
+
+<p>
+    Search for <strong>Workday</strong>. Select the Workday tile (not Workday Adaptive Insights or any
+    Workday subsidiary product) and click <em>Add Integration</em>. Give the app instance a clear name,
+    such as <em>Workday — Docusign Sandbox</em>. Click <em>Done</em>.
+</p>
+
+<h3>3.2 — Configure SSO (Sign On tab)</h3>
+
+<p>
+    Open the Workday integration's <em>Sign On</em> tab. Configure SAML 2.0 as the sign-on method. The
+    Sign On tab in Okta will display the SAML metadata your team needs to give to your Workday
+    administrator to complete the Workday-side SAML configuration. The Workday-side steps are
+    documented in Workday's own SSO guides; the Okta Solutions Engineer can pair with your team to
+    walk through this if needed.
+</p>
+
+<p>
+    Verify SSO works end-to-end before moving to provisioning: a Workday-sourced user should be able
+    to launch the Workday tile from the Okta End-User Dashboard and arrive at the Workday home page
+    without being prompted for additional credentials.
+</p>
+
+<h3>3.3 — Configure the API Integration</h3>
+
+<p>
+    Move to the <em>Provisioning</em> tab. Click <strong>Configure API Integration</strong> and check
+    the <em>Enable API integration</em> box. Fill in the fields:
+</p>
+
+<table>
+    <thead>
+        <tr><th>Field</th><th>Value</th></tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>API Username</strong></td><td><code>[isu_username]@[tenant]</code> — e.g., <code>okta_isu@docusign_sandbox</code></td></tr>
+        <tr><td><strong>API Password</strong></td><td>The ISU password from Step 2.1.</td></tr>
+        <tr><td><strong>Workday Tenant URL</strong></td><td>The base URL of your Workday tenant — e.g., <code>https://impl.workday.com/docusign_sandbox</code></td></tr>
+        <tr><td><strong>WebServices Endpoint</strong></td><td>The endpoint you captured in Step 2.3 — e.g., <code>https://wd5-impl-services1.workday.com/ccx/service/docusign_sandbox</code></td></tr>
+    </tbody>
+</table>
+
+<p>
+    Click <strong>Test API Credentials</strong>. If the test succeeds, you'll see a green confirmation
+    message. Click <strong>Save</strong>. If the test fails, see the
+    <a href="#troubleshooting">Troubleshooting</a> section below — the most common cause is a
+    missing security group on the ISU.
+</p>
+
+<h3>3.4 — Enable Provisioning Features</h3>
+
+<p>
+    In the <em>Provisioning</em> tab, select <em>To Okta</em> under <em>Settings</em>. Enable the
+    features your project plan requires:
+</p>
+
+<ul>
+    <li><strong>Import users into Okta</strong> — required.</li>
+    <li><strong>Use Workday as the source of attributes</strong> — required if Workday is the HR source of truth.</li>
+    <li><strong>Schedule import</strong> — enables Okta to run periodic imports (configured in Step 4).</li>
+</ul>
+
+<p>
+    Click <strong>Save</strong>. The Workday integration is now connected. Detailed setup options for
+    this screen are described at <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">Workday Provisioning</a>.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step4">Step 4 — Configure Imports and Run the First Reconciliation</h2>
+
+<p>
+    With the connector live, your next task is to bring Workday data into Okta. The recommended
+    pattern, per Okta's <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/best-practices.htm">Workday Best Practices</a>,
+    is layered: full imports for reconciliation, incremental imports for changes, and RTS (Step 6) for
+    real-time triggers.
+</p>
+
+<h3>4.1 — Configure Matching Rules</h3>
+
+<p>
+    In the Provisioning tab, under <em>To Okta</em> settings, configure how Okta matches Workday
+    workers to existing Okta users. The matching rule determines whether a Workday worker creates a
+    new Okta user or updates an existing one.
+</p>
+
+<p>
+    For Docusign, a typical configuration uses Employee ID as the primary matching key. This means
+    if a Workday worker's Employee ID matches an existing Okta user's <code>employeeNumber</code>
+    attribute, the existing Okta user is updated; otherwise a new Okta user is created. This setup is
+    critical for handling dual records (employee + contingent) and rehires correctly.
+</p>
+
+<div class="callout callout-tip">
+    <span class="callout-icon">💡</span>
+    <div class="callout-body">
+        <strong>Test matching before bulk import</strong>
+        Run a small test import with 5–10 representative workers before doing a full org import.
+        Confirm that the matching logic produces the expected outcomes (matches existing users,
+        creates new ones, doesn't duplicate dual-record workers).
+    </div>
+</div>
+
+<h3>4.2 — Set the Pre-Start Interval</h3>
+
+<p>
+    The Pre-Start Interval controls how far in advance future-dated workers are imported. If you set
+    it to 14 days and a worker has a Hire Date 14 days in the future, Okta imports the worker
+    immediately — in Staged status — and IT has 14 days to provision accounts before the worker's
+    first day. The setting lives at:
+</p>
+
+<span class="nav-path">Applications<span class="sep">›</span>Workday<span class="sep">›</span>Provisioning<span class="sep">›</span>Settings<span class="sep">›</span>Integration<span class="sep">›</span>Pre-Start Interval</span>
+
+<p>
+    Recommended value for Docusign: <strong>14 days</strong> for the POC. Adjust based on your
+    pre-hire IT lead-time requirements after the POC concludes.
+</p>
+
+<h3>4.3 — Run the First Full Import</h3>
+
+<p>
+    In the Provisioning tab, click <strong>Import</strong>. Okta will call Workday's
+    <code>Get_Workers</code> API and pull all active workers (plus future-dated workers within the
+    Pre-Start Interval). After the import completes, Okta displays the import preview showing every
+    worker about to be created or updated.
+</p>
+
+<p>
+    Review the preview carefully. Look for:
+</p>
+
+<ul>
+    <li>Workers being created who shouldn't be (e.g., test workers, service accounts).</li>
+    <li>Workers being matched incorrectly (e.g., two records merging into one user when they should stay separate).</li>
+    <li>Required attributes missing values.</li>
+</ul>
+
+<p>
+    Once the preview looks right, click <strong>Confirm Assignments</strong>. The workers are imported
+    into Okta.
+</p>
+
+<h3>4.4 — Schedule Recurring Imports</h3>
+
+<p>
+    For the POC, configure:
+</p>
+
+<ul>
+    <li><strong>Full import</strong>: weekly — gives full reconciliation.</li>
+    <li><strong>Incremental import</strong>: hourly — catches pre-hires and any changes RTS doesn't push.</li>
+</ul>
+
+<p>
+    Both are configured in the Provisioning tab → Settings → Schedule import section. For production,
+    cadence may be adjusted based on Workday tenant size and change volume.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step5">Step 5 — Extend the Okta User Profile and Map Attributes</h2>
+
+<p>
+    With workers landing in Okta, the next step is making sure they carry the right attributes. This
+    means extending the Okta user profile to hold Docusign-specific custom attributes, then mapping
+    Workday fields to those attributes.
+</p>
+
+<h3>5.1 — Extend the Okta User Profile</h3>
+
+<p>
+    Navigate to:
+</p>
+
+<span class="nav-path">Admin Console<span class="sep">›</span>Directory<span class="sep">›</span>Profile Editor<span class="sep">›</span>User (default)<span class="sep">›</span>Profile</span>
+
+<p>
+    For each custom attribute from your worksheet in Step 1, click <strong>Add Attribute</strong>.
+    Fill in:
+</p>
+
+<ul>
+    <li><strong>Data type</strong> — string, integer, boolean, date, etc.</li>
+    <li><strong>Display name</strong> — what admins see in the UI, e.g., <em>Legal Entity</em>.</li>
+    <li><strong>Variable name</strong> — what mappings and OEL expressions reference, e.g., <code>docusign_legalEntity</code>. <strong>This cannot be changed later.</strong></li>
+    <li><strong>Description</strong> — explain the attribute's purpose.</li>
+    <li><strong>Attribute required</strong> — usually No (let the source decide).</li>
+    <li><strong>User permission</strong> — read-only for most HR-sourced attributes.</li>
+</ul>
+
+<p>
+    The complete attribute creation reference is at
+    <a href="https://help.okta.com/en-us/content/topics/users-groups-profiles/usgp-add-custom-user-attributes.htm">Add custom attributes to an Okta user profile</a>.
+    Avoid reserved keywords like <code>id</code>, <code>status</code>, <code>password</code>, and
+    others — Okta will reject them.
+</p>
+
+<div class="callout callout-warn">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+        <strong>Variable names are permanent</strong>
+        The variable name you assign cannot be changed after the attribute is saved. Use a consistent
+        prefix (e.g., <code>docusign_</code>) and review with your team before saving each one.
+    </div>
+</div>
+
+<h3>5.2 — Configure the Workday Field Override Service (for Custom Workday Fields)</h3>
+
+<p>
+    Standard Workday fields are imported automatically by the connector. If you need to import
+    Workday <em>custom fields</em> (anything you've added to your Workday worker schema), Okta uses
+    the Workday Field Override Service. This is the modern alternative to the older custom-report
+    pattern.
+</p>
+
+<p>
+    Field Override setup requires actions in Workday — your Workday administrator creates a Core
+    Connector: Worker integration system with a custom Integration Field Override Service, adds the
+    desired custom fields to the override service, and copies the Integration_System_ID back to Okta.
+    Detailed steps are in the <em>Workday Field Override Service</em> section of
+    <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">Workday Provisioning</a>.
+</p>
+
+<p>
+    If your Okta instance is on a legacy tenant configuration, custom attributes may still be imported
+    via the older custom-report endpoint pattern. That approach is documented at
+    <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-customreports.htm">Workday import with custom reports</a>,
+    but is deprecated for new app instances.
+</p>
+
+<h3>5.3 — Map Workday Attributes to Okta Attributes</h3>
+
+<p>
+    On the Workday app's Provisioning tab, select <em>To Okta</em> under <em>Settings</em>, then click
+    <em>Go to Profile Editor</em>. The Workday app's Profile is now displayed. For each attribute on
+    the Workday side, click <em>Map Attributes</em> to define how it maps to the Okta user profile.
+</p>
+
+<p>
+    Standard mappings (e.g., Workday First Name → Okta firstName) are pre-configured. Your work here
+    is mapping the Workday custom fields you exposed via Field Override Service to the Okta custom
+    attributes you created in Step 5.1. Use direct mappings for passthrough fields, and use Okta
+    Expression Language (OEL) when you need transformations.
+</p>
+
+<p>
+    Example OEL expression for deriving a normalized userType from Workday's worker type code:
+</p>
+
+<pre><code><span class="code-keyword">String.toLowerCase</span>(<span class="code-keyword">String.substringBefore</span>(workday.workerType, <span class="code-string">"-"</span>))</code></pre>
+
+<h3>5.4 — Set Attribute-Level Source Priority</h3>
+
+<p>
+    In a typical Docusign setup, Workday is the source of truth for most user attributes. For a few
+    attributes (e.g., Active Directory <em>distinguishedName</em>, phone number after writeback), a
+    different system may be authoritative. Configure this per-attribute under
+    <span class="nav-path">Profile Editor<span class="sep">›</span>User (default)<span class="sep">›</span>Attribute<span class="sep">›</span>Source Priority</span>.
+</p>
+
+<p>
+    The full reference for source priority and editable attributes lives at
+    <a href="https://help.okta.com/oie/en-us/content/topics/users-groups-profiles/usgp-user-profile-attributes-main.htm">Work with profiles and attributes</a>.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step6">Step 6 — Configure Workday Real-Time Sync (RTS)</h2>
+
+<p>
+    RTS lets Workday push events to Okta as business processes complete, instead of waiting for the
+    next scheduled import. This is what gets a Workday termination event into Okta within seconds —
+    critical for terminations of high-privilege users. RTS is configured on the <em>Workday</em>
+    side; Okta provides an endpoint URL that Workday business processes call.
+</p>
+
+<p>
+    The complete RTS setup procedure is at
+    <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-rts.htm">Workday Real-Time Sync</a>.
+    The high-level steps:
+</p>
+
+<h3>6.1 — Create the RTS Integration System in Workday</h3>
+
+<ol class="steps">
+    <li>In Workday, search for and run <strong>Create Integration System</strong>.</li>
+    <li>Choose <em>New using Template</em>, then select <code>Okta-Worker</code> from the template list.</li>
+    <li>Confirm the values shown, click OK. The Integration System page opens.</li>
+    <li>Click <em>Actions → Integration System → Configure Integration Attributes</em>.</li>
+    <li>For <em>Okta API Endpoint</em>, enter the URL Okta provides: <code>https://[your-okta-domain]/api/v1/app/[identity-provider-id]/activities/</code> (Okta displays this on the Workday app's Sign On tab via <em>View Setup Instructions</em>).</li>
+    <li>For <em>Okta API Token</em>, enter an Okta API token created under a service account with super-admin role (see Step 6.3 below).</li>
+</ol>
+
+<h3>6.2 — Subscribe to the Business Processes You Want to Trigger RTS</h3>
+
+<p>
+    For Docusign's POC, subscribe at minimum to these Workday business processes:
+</p>
+
+<ul>
+    <li><code>bp: hire</code> — new worker hire.</li>
+    <li><code>bp: terminate</code> — worker termination.</li>
+    <li><code>bp: change_job</code> — department or manager change (mover events).</li>
+    <li><code>bp: leave_of_absence</code> — start of LOA.</li>
+    <li><code>bp: return_from_leave</code> — return from LOA.</li>
+</ul>
+
+<p>
+    For each, edit the business process definition in Workday and add an <em>Integration</em> step
+    after the completion step. Reference the RTS Integration System you created in Step 6.1.
+</p>
+
+<h3>6.3 — Create the Okta API Token</h3>
+
+<p>
+    RTS requires an Okta API token for Workday to authenticate. Create a dedicated Okta service
+    account, assign it the super-admin role (or a custom admin role with the minimum permissions for
+    RTS), sign in as that account, and create the API token under:
+</p>
+
+<span class="nav-path">Admin Console<span class="sep">›</span>Security<span class="sep">›</span>API<span class="sep">›</span>Tokens<span class="sep">›</span>Create Token</span>
+
+<p>
+    Copy the token value (you only see it once) and paste it into Workday's RTS Integration System
+    configuration from Step 6.1.
+</p>
+
+<div class="callout callout-warn">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+        <strong>Token rotation</strong>
+        Okta API tokens expire after 30 days of inactivity or can be revoked manually. Schedule a
+        rotation cadence for the RTS token — losing it stops RTS without warning. For production,
+        consider using OAuth 2.0 service apps for longer-lived API access.
+    </div>
+</div>
+
+<h3>6.4 — Test RTS</h3>
+
+<p>
+    The fastest way to confirm RTS works: trigger a simple worker update in Workday (e.g., change a
+    test worker's phone number) and watch Okta's System Log. You should see the event arrive within
+    seconds. If not, see the <a href="#troubleshooting">Troubleshooting</a> section.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step7">Step 7 — Handle Rehires and Leave of Absence</h2>
+
+<h3>7.1 — Rehires</h3>
+
+<p>
+    Rehire handling is built into the connector. When Workday changes a worker's status from
+    Terminated back to Active, the Okta connector reactivates the existing Okta user provided your
+    matching rule (Step 4.1) still resolves to that user. The most common matching key — Employee ID —
+    works for rehires if Workday reuses the original Employee ID.
+</p>
+
+<p>
+    Validate rehire behavior:
+</p>
+
+<ol class="steps">
+    <li>In Workday sandbox, terminate a test worker. Confirm Okta deactivates the user (within seconds via RTS).</li>
+    <li>Rehire the same worker in Workday (with the same Employee ID). Confirm Okta reactivates the existing user — no duplicate is created.</li>
+    <li>Verify the reactivated user retains custom attribute values and group memberships from before termination.</li>
+</ol>
+
+<h3>7.2 — Leave of Absence</h3>
+
+<p>
+    Workday's LOA business process is not handled by the standard connector lifecycle events. The
+    documented pattern is to use Okta Workflows to listen for the Workday LOA RTS event, apply a
+    <code>leaveOfAbsence: true</code> attribute, and add the user to an LOA group that downstream
+    apps recognize for access suspension.
+</p>
+
+<div class="callout callout-gap">
+    <span class="callout-icon">⚠️</span>
+    <div class="callout-body">
+        <strong>Known limitation: no native LOA state</strong>
+        Okta doesn't have a first-class "user on LOA" lifecycle state. The Workflows-plus-attribute
+        pattern is the standard approach and works reliably, but plan time for the Workflow build —
+        about a half day for the basic LOA-out / LOA-return flow pair.
+    </div>
+</div>
+
+<h3>7.3 — Build the LOA Workflow</h3>
+
+<p>
+    Open the Okta Workflows Console and create a new flow. The high-level structure:
+</p>
+
+<ol class="steps">
+    <li>Trigger event: <em>Workday RTS — Leave of Absence Started</em> (subscribed in Step 6.2).</li>
+    <li>Read the user from Okta using the Workday worker ID.</li>
+    <li>Update the user's <code>docusign_leaveOfAbsence</code> attribute to <code>true</code>.</li>
+    <li>Add the user to the <em>LOA-Suspended</em> Okta group.</li>
+    <li>Send a notification to the user's manager.</li>
+</ol>
+
+<p>
+    Build a sibling flow for the return-from-leave event that reverses the steps. The Workflows
+    documentation walks through the build pattern at
+    <a href="https://help.okta.com/wf/en-us/content/topics/workflows/workflows-build-a-flow.htm">Build and test a flow</a>
+    and <a href="https://help.okta.com/wf/en-us/content/topics/workflows/learn/learn-workflows.htm">Okta Workflows overview</a>.
+</p>
+
+<p>
+    Group rules on the LOA-Suspended group should remove the user from any group that grants
+    sensitive access. When the user returns from leave, the inverse Workflow removes them from the
+    group, group rules re-evaluate, and access is restored.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step8">Step 8 — Define User Populations with Group Rules</h2>
+
+<p>
+    User populations are the foundation of every access decision downstream. They're implemented as
+    Okta groups whose membership is defined by group rules referencing Workday-sourced attributes.
+    Define them now so every subsequent sprint can reuse them.
+</p>
+
+<h3>8.1 — Plan Your Populations</h3>
+
+<p>
+    Typical populations for Docusign:
+</p>
+
+<table>
+    <thead>
+        <tr><th>Population</th><th>Membership Rule (OEL)</th><th>Used For</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>All Employees</strong></td>
+            <td><code>user.userType == "Employee" AND user.status == "ACTIVE"</code></td>
+            <td>Baseline access policies</td>
+        </tr>
+        <tr>
+            <td><strong>All Contingent Workers</strong></td>
+            <td><code>user.userType == "Contingent" AND user.status == "ACTIVE"</code></td>
+            <td>Stricter access policies, contract end-date logic</td>
+        </tr>
+        <tr>
+            <td><strong>Engineering Department</strong></td>
+            <td><code>user.department == "Engineering" AND user.status == "ACTIVE"</code></td>
+            <td>Engineering app birthright</td>
+        </tr>
+        <tr>
+            <td><strong>Sales Department</strong></td>
+            <td><code>user.department == "Sales" AND user.status == "ACTIVE"</code></td>
+            <td>Salesforce, Snowflake birthright</td>
+        </tr>
+        <tr>
+            <td><strong>Privileged Users</strong></td>
+            <td><code>user.jobTitle.contains("Admin") OR isMemberOfGroupName("Privileged-AccessApproved")</code></td>
+            <td>Phishing-resistant auth policy</td>
+        </tr>
+        <tr>
+            <td><strong>LOA Suspended</strong></td>
+            <td>Populated by Workflow (Step 7.3), not by group rule</td>
+            <td>Access suspension during leave</td>
+        </tr>
+    </tbody>
+</table>
+
+<h3>8.2 — Create Each Population as an Okta Group</h3>
+
+<p>
+    Navigate to:
+</p>
+
+<span class="nav-path">Admin Console<span class="sep">›</span>Directory<span class="sep">›</span>Groups<span class="sep">›</span>Add Group</span>
+
+<p>
+    Create the group, then click into its detail page. On the <em>Rules</em> tab, click
+    <strong>Add Rule</strong>. Give the rule a descriptive name (e.g., <em>RULE-Engineering-Active</em>),
+    paste the OEL expression from your worksheet, and save.
+</p>
+
+<p>
+    The complete group rule reference is at
+    <a href="https://help.okta.com/en-us/content/topics/users-groups-profiles/usgp-create-group-rules.htm">Create group rules</a>.
+    Best practices — particularly the warnings about cascading rules and rule count limits — are at
+    <a href="https://help.okta.com/oie/en-us/content/topics/users-groups-profiles/usgp-group-rules-best.htm">Group rules best practices</a>.
+</p>
+
+<div class="callout callout-tip">
+    <span class="callout-icon">💡</span>
+    <div class="callout-body">
+        <strong>Use the rule preview before activating</strong>
+        When you save a rule, Okta shows a preview of which users will be added. Review this list —
+        especially for new populations — before activating the rule. Unexpected matches usually
+        indicate an OEL expression that's too broad.
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step9">Step 9 — Configure Authentication Policies and OIG Admin Roles</h2>
+
+<p>
+    The final piece of the Workday foundation: making sure the right policies and admin roles are in
+    place to govern access from this point forward. Workday-sourced identities now exist in Okta;
+    they need policies that enforce appropriate authentication, and your IAM team needs admin roles
+    that allow them to manage governance without over-privileging.
+</p>
+
+<h3>9.1 — Configure Authentication Policies Per Population</h3>
+
+<p>
+    Authentication policies define what factors each population must use to sign in. Okta's
+    authentication policy model is documented at
+    <a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/about-policies.htm">Okta policies and rules</a>
+    and <a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/about-app-sign-on-policies.htm">App sign-in policies</a>.
+</p>
+
+<p>
+    For Docusign, define at least:
+</p>
+
+<table>
+    <thead>
+        <tr><th>Population</th><th>Auth Policy Requirement</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>All Employees</td><td>Default policy — password + Okta Verify push (or any phishing-resistant factor).</td></tr>
+        <tr><td>All Contingent Workers</td><td>Same as employees, plus stricter session timeout.</td></tr>
+        <tr><td>Privileged Users</td><td>Phishing-resistant factor required (FIDO2/WebAuthn). No SMS or security questions.</td></tr>
+        <tr><td>LOA Suspended</td><td>Block access to sensitive apps; default to read-only for collaboration tools if applicable.</td></tr>
+    </tbody>
+</table>
+
+<p>
+    Build each policy at:
+</p>
+
+<span class="nav-path">Admin Console<span class="sep">›</span>Security<span class="sep">›</span>Authentication Policies<span class="sep">›</span>Create policy</span>
+
+<p>
+    The creation walkthrough is at
+    <a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/create-auth-policy.htm">Create an app sign-in policy</a>.
+    For each policy, add rules per the
+    <a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/add-app-sign-on-policy-rule.htm">Add an app sign-in policy rule</a>
+    guide.
+</p>
+
+<div class="callout callout-info">
+    <span class="callout-icon">ℹ️</span>
+    <div class="callout-body">
+        <strong>Device conditions go in Authentication Policy, not Global Session Policy</strong>
+        Device-trust conditions (managed device, registered device) belong in <strong>Authentication
+        Policy</strong> rules. The Global Session Policy does not support device-based conditions.
+        Configuring device conditions in the wrong place is a common setup error — make sure your
+        Privileged Users policy uses Authentication Policy device conditions.
+    </div>
+</div>
+
+<h3>9.2 — Apply Policies to Apps</h3>
+
+<p>
+    Each authentication policy gets applied to one or more apps. Open each app you've integrated, go
+    to the <em>Sign On</em> tab, and select the appropriate authentication policy from the drop-down.
+    The same policy can be applied to many apps — Okta recommends using a small number of policies
+    shared across many apps rather than per-app policies.
+</p>
+
+<h3>9.3 — Define OIG Admin Roles</h3>
+
+<p>
+    Define the admin roles your IAM team will use to manage OIG without over-privileging. At minimum:
+</p>
+
+<ul>
+    <li><strong>Access Certifications Admin</strong> — for the IAM lead managing certification campaigns.</li>
+    <li><strong>Access Requests Admin</strong> — for the IAM lead configuring approval flows.</li>
+    <li><strong>App Admin (scoped per app)</strong> — for app owners managing their own integrations.</li>
+    <li><strong>Workflows Admin</strong> — for the team building Workflow automation.</li>
+</ul>
+
+<p>
+    Configure admin role assignments under
+    <span class="nav-path">Admin Console<span class="sep">›</span>Security<span class="sep">›</span>Administrators</span>.
+</p>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="step10">Step 10 — End-to-End Validation</h2>
+
+<p>
+    Before declaring Workday integration complete, run a full end-to-end validation. The scenarios
+    below exercise the integration paths Docusign will rely on every day.
+</p>
+
+<h3>10.1 — New Hire (Future-Dated)</h3>
+
+<ol class="steps">
+    <li>In Workday sandbox, create a new worker with a Hire Date 7 days in the future.</li>
+    <li>Within the next incremental import window (1 hour), confirm the worker appears in Okta with status <em>Staged</em>.</li>
+    <li>All required Workday attributes (department, manager, employee type) populate correctly.</li>
+    <li>Custom attributes (legal entity, etc.) populate via Field Override Service.</li>
+</ol>
+
+<h3>10.2 — Activation on Hire Date</h3>
+
+<ol class="steps">
+    <li>Advance the Workday sandbox clock to the Hire Date (or set the Hire Date to today).</li>
+    <li>Confirm Okta auto-activates the user within minutes.</li>
+    <li>Group rules evaluate; user lands in the expected populations (e.g., All Employees, Engineering Department).</li>
+</ol>
+
+<h3>10.3 — Attribute Change (Mover)</h3>
+
+<ol class="steps">
+    <li>In Workday, change the test worker's department from Engineering to Sales.</li>
+    <li>RTS fires; within 30 seconds the Okta user's <code>department</code> attribute updates.</li>
+    <li>Group rules re-evaluate; user is removed from Engineering Department group and added to Sales Department group.</li>
+</ol>
+
+<h3>10.4 — Termination</h3>
+
+<ol class="steps">
+    <li>In Workday, terminate the test worker.</li>
+    <li>RTS fires; within 30 seconds the Okta user deactivates.</li>
+    <li>All group memberships are removed (Okta deactivation cascades).</li>
+    <li>Test worker can no longer sign in via SSO.</li>
+</ol>
+
+<h3>10.5 — Rehire</h3>
+
+<ol class="steps">
+    <li>In Workday, rehire the same worker (same Employee ID).</li>
+    <li>RTS fires; the existing Okta user reactivates.</li>
+    <li>No duplicate Okta user is created.</li>
+    <li>Group memberships are restored based on current Workday attributes.</li>
+</ol>
+
+<h3>10.6 — Leave of Absence</h3>
+
+<ol class="steps">
+    <li>In Workday, start a Leave of Absence business process on the test worker.</li>
+    <li>LOA Workflow fires; <code>docusign_leaveOfAbsence</code> attribute is set to <code>true</code> and user is added to LOA-Suspended group.</li>
+    <li>Access to sensitive apps is suspended (verifiable via the user's app access list).</li>
+    <li>End the LOA in Workday. Return Workflow fires; access is restored.</li>
+</ol>
+
+<h3>10.7 — Last Modified / Audit Trail</h3>
+
+<ol class="steps">
+    <li>From the Provisioning tab on the Workday app, verify the <em>Last successful import</em> timestamp.</li>
+    <li>From the System Log, filter on <code>user.lifecycle.update</code> events and confirm Workday-driven changes are logged with full context.</li>
+</ol>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="usecases">Use Case Validation Matrix</h2>
+
+<p>
+    This matrix maps each Workday-related test case from the Docusign POC test plan to its
+    implementation step in this guide and the validation procedure that proves it works.
+</p>
+
+<table>
+    <thead>
+        <tr>
+            <th style="width: 8%;">TC#</th>
+            <th style="width: 28%;">Test Case</th>
+            <th style="width: 12%;">Implementation Step</th>
+            <th style="width: 52%;">Validation Procedure</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>1.1</strong></td><td>Integrate Workday via connector</td><td>Steps 2–4</td><td>Full import completes successfully and Workday workers appear in Okta Universal Directory with the expected attributes.</td></tr>
+        <tr><td><strong>1.14</strong></td><td>Integrate with Okta for authentication</td><td>Step 9</td><td>Authentication policies are applied to the Workday SSO app. Workday-sourced users can SSO into Workday using their Okta credentials.</td></tr>
+        <tr><td><strong>1.15</strong></td><td>Identify Last Modified Date for each connector</td><td>Step 10.7</td><td>The Workday app's Provisioning tab shows the last successful import timestamp. System Log entries are visible for every connector-driven change.</td></tr>
+        <tr><td><strong>1.16</strong></td><td>Integrate with Okta for authentication AND user data</td><td>Steps 4, 9</td><td>Okta is both the authentication source (auth policies) and the source for user data (Workday-sourced attributes flow into the user profile and downstream apps).</td></tr>
+        <tr><td><strong>2.1</strong></td><td>List all current HR data</td><td>Step 4.3</td><td>Run a full import; the import preview lists every worker with mapped attributes. Reports → Imported Users view also shows this.</td></tr>
+        <tr><td><strong>2.2</strong></td><td>List only deltas since last sync</td><td>Steps 4.4, 6</td><td>Trigger an incremental import or an RTS event after a known change; confirm only the changed worker is processed. System Log shows the delta scope.</td></tr>
+        <tr><td><strong>2.3</strong></td><td>List future-dated user data</td><td>Step 4.2</td><td>With Pre-Start Interval set to 14 days, create a Workday worker with a Hire Date 14 days out. Confirm the worker imports immediately with status Staged.</td></tr>
+        <tr><td><strong>2.4</strong></td><td>Selective association based on attribute data</td><td>Step 4.1</td><td>Configure matching rules using Employee ID. Demonstrate two Workday records with the same Employee ID match to one Okta user; two records with different Employee IDs create two Okta users.</td></tr>
+        <tr><td><strong>2.5</strong></td><td>Identity lookup table</td><td>Step 5.2</td><td>Demonstrate Workflows-based attribute enrichment: a custom attribute populated from an Okta Table or external HTTP API lookup, keyed on Workday Employee ID.</td></tr>
+        <tr><td><strong>2.6</strong></td><td>Populate Identity Profile from standard and non-standard sources</td><td>Steps 5.2, 5.3</td><td>Standard Workday attributes import via the connector; non-standard custom Workday fields import via Field Override Service; external sources enrich via Workflows. Verify all three paths populate distinct user attributes.</td></tr>
+        <tr><td><strong>2.7</strong></td><td>Extend OOTB schema to account for Docusign customization requirements</td><td>Step 5.1</td><td>Profile Editor shows Docusign-specific custom attributes (e.g., <code>docusign_legalEntity</code>, <code>docusign_contractEndDate</code>) on the Okta user profile. Attributes are populated from Workday and accessible in group rules and OEL expressions.</td></tr>
+        <tr><td><strong>2.8</strong></td><td>Provide the ability to handle rehires</td><td>Step 7.1, Step 10.5</td><td>Terminate a Workday worker → Okta deactivates the user. Rehire the same worker in Workday → existing Okta user reactivates; no duplicate is created.</td></tr>
+        <tr><td><strong>2.9</strong></td><td>Provide the ability to handle Leave of Absence / Return From Leave</td><td>Steps 7.2, 7.3, 10.6</td><td>Start a Workday LOA business process → LOA Workflow fires → user lands in LOA-Suspended group with attribute set → sensitive access is suspended. Return From Leave reverses the state.</td></tr>
+        <tr><td><strong>12.4</strong></td><td>User populations</td><td>Step 8</td><td>Define dynamic user populations using Okta groups with OEL-based group rules. Demonstrate creating populations like All Employees, Sales Department, Privileged Users with attribute-driven membership.</td></tr>
+        <tr><td><strong>12.6</strong></td><td>ACL Management</td><td>Step 9.3</td><td>OIG admin roles are scoped per function (Access Certifications Admin, Access Requests Admin, App Admin per app, Workflows Admin). Demonstrate that an Access Certifications Admin cannot perform Access Requests configuration, and vice versa.</td></tr>
+        <tr><td><strong>12.10</strong></td><td>Authentication definitions and policies</td><td>Steps 9.1, 9.2</td><td>Authentication policies are defined per population. Privileged Users population requires phishing-resistant factors; standard employees use the default policy. Apply policies to specific apps and verify enforcement.</td></tr>
+    </tbody>
+</table>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="considerations">Considerations &amp; Known Limitations</h2>
+
+<table>
+    <thead>
+        <tr><th>Topic</th><th>Notes</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>Connector version</strong></td>
+            <td>Use the newest Workday connector version. Legacy connectors lack Field Override Service support and may have lower scale limits. If your Okta tenant is on an older connector, contact Okta Support for the schema migration.</td>
+        </tr>
+        <tr>
+            <td><strong>Scale limits</strong></td>
+            <td>Workday → Okta has been tested at over 250,000 users. For Docusign's scale, no special configuration is required. For orgs above 50,000 users, contact Okta Support to enable batch imports.</td>
+        </tr>
+        <tr>
+            <td><strong>Group renames in Workday</strong></td>
+            <td>Renaming a Workday provisioning group can cause unwanted behavior downstream in Okta. The recommended pattern is to create a new group with the desired name, copy assignments, and retire the old one — not in-place rename.</td>
+        </tr>
+        <tr>
+            <td><strong>Future-dated changes and Pre-Start Interval</strong></td>
+            <td>If a Workday change is future-dated beyond the Pre-Start Interval window (e.g., a job change scheduled 30 days out but Pre-Start Interval is 14), the change won't import until the future date falls within the window. Plan for this in your auditing — there is a lag between Workday-side decision and Okta-side visibility.</td>
+        </tr>
+        <tr>
+            <td><strong>LOA handling is custom-built</strong></td>
+            <td>Okta has no first-class LOA lifecycle state. The Workflows pattern works reliably but is custom build. Plan time for it and document the flow for operational handoff.</td>
+        </tr>
+        <tr>
+            <td><strong>RTS doesn't catch every Workday change</strong></td>
+            <td>RTS only fires for business processes you've subscribed to. Some less-frequent Workday actions (e.g., custom-built business processes not on the RTS list) won't trigger. Use scheduled imports (hourly incremental) as a safety net.</td>
+        </tr>
+        <tr>
+            <td><strong>Custom attribute typing via Field Override</strong></td>
+            <td>Field Override Service treats all custom properties as strings by default. To pass typed values (Boolean, Number), use the prefix convention documented inline in <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">Workday Provisioning</a>'s Field Override section.</td>
+        </tr>
+        <tr>
+            <td><strong>API token lifecycle</strong></td>
+            <td>Okta API tokens used by RTS expire after 30 days of inactivity, and can be revoked manually. Schedule a quarterly token rotation in your IAM operations playbook. For long-lived production access, consider OAuth 2.0 service apps instead.</td>
+        </tr>
+    </tbody>
+</table>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="troubleshooting">Troubleshooting</h2>
+
+<table>
+    <thead>
+        <tr><th>Symptom</th><th>Likely Cause &amp; Fix</th></tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td><strong>"Test API Credentials" fails with a permission error</strong></td>
+            <td>The Workday ISU is missing one or more required security group memberships. Review the permission list in <a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">Workday Provisioning</a>. After granting any missing permissions, run <em>Activate Pending Security Policy Changes</em> in Workday before retrying.</td>
+        </tr>
+        <tr>
+            <td><strong>Workers import but custom attributes are blank</strong></td>
+            <td>Workday Field Override Service is not configured, or the custom attribute is not added to the override integration system. Verify in Workday that the custom field is mapped in the Field Override Service, and that the Integration_System_ID is set in Okta.</td>
+        </tr>
+        <tr>
+            <td><strong>RTS events don't arrive in Okta</strong></td>
+            <td>Three common causes: (1) The Workday API token Okta is using has expired — check <em>Security → API → Tokens</em>. (2) The Workday business process is not configured to invoke the RTS Integration System after completion — re-edit the BP and confirm the integration step is in the right position. (3) The Workday-side error logs show an HTTP 401 — verify the API token value pasted into Workday matches Okta exactly.</td>
+        </tr>
+        <tr>
+            <td><strong>Workers create duplicate Okta users</strong></td>
+            <td>The matching rule is too narrow — it's not finding the existing Okta user. Confirm the matching key (typically <code>employeeNumber</code>) is correctly mapped from Workday Employee ID, and that the existing Okta user has that attribute populated.</td>
+        </tr>
+        <tr>
+            <td><strong>Full import times out</strong></td>
+            <td>For tenants with more than 5,000 users and large custom-report attribute sets, imports can time out. Switch from custom reports to Field Override Service, or contact Okta Support to increase the connection timeout. For very large orgs (50,000+ users), enable batch imports via Okta Support.</td>
+        </tr>
+        <tr>
+            <td><strong>Group rules don't evaluate on attribute change</strong></td>
+            <td>Group rules re-evaluate when the underlying attributes change. If a change in Workday doesn't trigger group rule re-evaluation, check that the Workday → Okta attribute mapping is set up correctly and that RTS or the incremental import has pushed the change. Use the System Log filter on <code>group.user_membership.add</code> and <code>group.user_membership.remove</code> to confirm.</td>
+        </tr>
+        <tr>
+            <td><strong>SSO into Workday breaks after the integration is added</strong></td>
+            <td>Most commonly the Workday-side SAML configuration doesn't match what Okta is sending. Verify the Audience URI, ACS URL, and NameID format on both sides. Check the Workday Sign-On Policy logs for the rejected SAML response.</td>
+        </tr>
+        <tr>
+            <td><strong>The LOA Workflow doesn't fire</strong></td>
+            <td>The LOA business process is not subscribed to RTS, or the Workflow event filter doesn't match the LOA event payload. Re-verify the Workday BP-level integration step is in place, and check the Workflow execution history at <em>Workflows Console → Execution History</em>.</td>
+        </tr>
+    </tbody>
+</table>
+
+<!-- ════════════════════════════════════════ -->
+<h2 id="reference">Reference</h2>
+
+<table>
+    <thead>
+        <tr><th>Topic</th><th>URL</th></tr>
+    </thead>
+    <tbody>
+        <tr><td>Workday Provisioning — full setup</td><td><a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-provisioning.htm">help.okta.com/oie/.../workday-provisioning.htm</a></td></tr>
+        <tr><td>Workday Real-Time Sync</td><td><a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-rts.htm">help.okta.com/oie/.../workday-rts.htm</a></td></tr>
+        <tr><td>Workday Best Practices &amp; FAQ</td><td><a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/best-practices.htm">help.okta.com/oie/.../best-practices.htm</a></td></tr>
+        <tr><td>Workday Custom Reports (legacy)</td><td><a href="https://help.okta.com/oie/en-us/content/topics/provisioning/workday/workday-customreports.htm">help.okta.com/oie/.../workday-customreports.htm</a></td></tr>
+        <tr><td>Workday Email &amp; Phone Writeback</td><td><a href="https://help.okta.com/oie/en-us/Content/Topics/Provisioning/Workday/workday-email-phone-writeback.htm">help.okta.com/oie/.../workday-email-phone-writeback.htm</a></td></tr>
+        <tr><td>Lifecycle of a Provisioned User</td><td><a href="https://help.okta.com/en-us/content/topics/provisioning/lcm/lcm-provisioning-workflow.htm">help.okta.com/.../lcm-provisioning-workflow.htm</a></td></tr>
+        <tr><td>Work with Profiles and Attributes</td><td><a href="https://help.okta.com/oie/en-us/content/topics/users-groups-profiles/usgp-user-profile-attributes-main.htm">help.okta.com/oie/.../usgp-user-profile-attributes-main.htm</a></td></tr>
+        <tr><td>Profile Types</td><td><a href="https://help.okta.com/oie/en-us/Content/Topics/users-groups-profiles/usgp-about-profiles.htm">help.okta.com/oie/.../usgp-about-profiles.htm</a></td></tr>
+        <tr><td>Add Custom Attributes to a User Profile</td><td><a href="https://help.okta.com/en-us/content/topics/users-groups-profiles/usgp-add-custom-user-attributes.htm">help.okta.com/.../usgp-add-custom-user-attributes.htm</a></td></tr>
+        <tr><td>Create Group Rules</td><td><a href="https://help.okta.com/en-us/content/topics/users-groups-profiles/usgp-create-group-rules.htm">help.okta.com/.../usgp-create-group-rules.htm</a></td></tr>
+        <tr><td>Group Rules — Best Practices</td><td><a href="https://help.okta.com/oie/en-us/content/topics/users-groups-profiles/usgp-group-rules-best.htm">help.okta.com/oie/.../usgp-group-rules-best.htm</a></td></tr>
+        <tr><td>Okta Policies and Rules — Overview</td><td><a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/about-policies.htm">help.okta.com/oie/.../about-policies.htm</a></td></tr>
+        <tr><td>App Sign-In Policies</td><td><a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/about-app-sign-on-policies.htm">help.okta.com/oie/.../about-app-sign-on-policies.htm</a></td></tr>
+        <tr><td>Create an App Sign-In Policy</td><td><a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/create-auth-policy.htm">help.okta.com/oie/.../create-auth-policy.htm</a></td></tr>
+        <tr><td>Add an App Sign-In Policy Rule</td><td><a href="https://help.okta.com/oie/en-us/content/topics/identity-engine/policies/add-app-sign-on-policy-rule.htm">help.okta.com/oie/.../add-app-sign-on-policy-rule.htm</a></td></tr>
+        <tr><td>Okta Identity Governance Overview</td><td><a href="https://help.okta.com/oie/en-us/content/topics/identity-governance/iga.htm">help.okta.com/oie/.../identity-governance/iga.htm</a></td></tr>
+        <tr><td>Workflows — Main</td><td><a href="https://help.okta.com/wf/en-us/content/topics/workflows/workflows-main.htm">help.okta.com/wf/.../workflows-main.htm</a></td></tr>
+        <tr><td>Workflows — Build and Test a Flow</td><td><a href="https://help.okta.com/wf/en-us/content/topics/workflows/workflows-build-a-flow.htm">help.okta.com/wf/.../workflows-build-a-flow.htm</a></td></tr>
+        <tr><td>Workflows — Overview</td><td><a href="https://help.okta.com/wf/en-us/content/topics/workflows/learn/learn-workflows.htm">help.okta.com/wf/.../learn-workflows.htm</a></td></tr>
+        <tr><td>Workflows Console</td><td><a href="https://help.okta.com/wf/en-us/content/topics/workflows/learn/about-workflowsconsole.htm">help.okta.com/wf/.../about-workflowsconsole.htm</a></td></tr>
+    </tbody>
+</table>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'default',
+        securityLevel: 'loose',
+        flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }
+    });
+</script>
+
+</body>
+</html>
